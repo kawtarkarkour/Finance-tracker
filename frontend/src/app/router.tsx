@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom';
 import App from '../App';
 import LoginPage from '../features/auth/pages/LoginPage';
 import RegisterPage from '../features/auth/pages/RegisterPage';
+import OAuth2RedirectPage from '../features/auth/pages/OAuth2RedirectPage';
 import DashboardPage from '../features/dashboard/pages/DashboardPage';
 import ProtectedRoute from '../routes/ProtectedRoute';
 import PublicRoute from '../routes/PublicRoute';
@@ -26,6 +27,10 @@ export const router = createBrowserRouter([
             <RegisterPage />
           </PublicRoute>
         ),
+      },
+      {
+        path: 'oauth2/redirect',
+        element: <OAuth2RedirectPage />,
       },
       {
         path: 'dashboard',

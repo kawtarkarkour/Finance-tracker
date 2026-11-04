@@ -17,12 +17,16 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
+
+    private static final Logger logger = LoggerFactory.getLogger(SecurityConfig.class);
 
     private final JwtAuthFilter jwtAuthFilter;
     private final AuthenticationProvider authenticationProvider;
@@ -43,6 +47,8 @@ public class SecurityConfig {
             .oauth2Login(oauth2 -> oauth2
             .successHandler(oAuth2LoginSuccessHandler)
             .failureHandler((request, response, exception) -> {
+                logger.error("Google OAuth authentication failed ({}): {}",
+                        exception.getClass().getSimpleName(), exception.getMessage());
                 response.sendRedirect("http://localhost:5173/login?error=oauth2");
             })
         )

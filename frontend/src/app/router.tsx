@@ -4,6 +4,7 @@ import LoginPage from '../features/auth/pages/LoginPage';
 import RegisterPage from '../features/auth/pages/RegisterPage';
 import OAuth2RedirectPage from '../features/auth/pages/OAuth2RedirectPage';
 import DashboardPage from '../features/dashboard/pages/DashboardPage';
+import CategoriesPage from '../features/categories/pages/CategoriesPage';
 import ProtectedRoute from '../routes/ProtectedRoute';
 import PublicRoute from '../routes/PublicRoute';
 
@@ -37,6 +38,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'categories',
+        element: (
+          <ProtectedRoute>
+            <CategoriesPage />
           </ProtectedRoute>
         ),
       },

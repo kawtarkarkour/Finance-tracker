@@ -31,8 +31,7 @@ public class EmailService {
         try {
             Context context = new Context();
             context.setVariable("firstName", firstName);
-            context.setVariable("verificationUrl",
-                    frontendUrl + "/api/v1/auth/verify-email?token=" + token);
+            context.setVariable("verificationUrl", frontendUrl+"/api/v1/auth/verify-email?token=" + token);
 
             String html = templateEngine.process("email/verification", context);
             sendHtmlEmail(toEmail, "Verify your email address", html);

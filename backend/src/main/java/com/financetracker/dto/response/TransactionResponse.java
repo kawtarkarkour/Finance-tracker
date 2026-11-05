@@ -7,6 +7,7 @@ import lombok.Value;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Value
 @Builder
@@ -15,8 +16,12 @@ public class TransactionResponse {
     BigDecimal amount;
     String description;
     LocalDate transactionDate;
-    String category;
+
+    Long categoryId;
+    String categoryName;
+    TransactionType categoryType;
     TransactionType type;
+    LocalDateTime createdAt;
 
     public static TransactionResponse from(Transaction transaction) {
         return TransactionResponse.builder()
@@ -24,8 +29,15 @@ public class TransactionResponse {
                 .amount(transaction.getAmount())
                 .description(transaction.getDescription())
                 .transactionDate(transaction.getTransactionDate())
-                .category(transaction.getCategory())
+                .categoryId(transaction.getCategory() == null ? null : transaction.getCategory().getId())
+                .categoryName(transaction.getCategory() == null
+                    ? null
+                    : transaction.getCategory().getName())
+                .categoryType(transaction.getCategory() == null
+                    ? null
+                    : transaction.getCategory().getType())
                 .type(transaction.getType())
+                .createdAt(transaction.getCreatedAt())
                 .build();
     }
 }

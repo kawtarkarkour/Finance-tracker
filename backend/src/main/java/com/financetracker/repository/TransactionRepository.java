@@ -12,4 +12,6 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     List<Transaction> findAllByUserOrderByTransactionDateDesc(User user);
 
     Optional<Transaction> findByIdAndUser(Long id, User user);
+
+    boolean existsByCategory_IdAndUser(Long categoryId, User user);
 }

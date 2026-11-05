@@ -12,8 +12,10 @@ export default function OAuth2RedirectPage() {
     const refreshToken = searchParams.get('refreshToken');
     const firstName = searchParams.get('firstName');
     const lastName = searchParams.get('lastName');
-    const greetingName = searchParams.get('name')
-      || [firstName, lastName].filter(Boolean).join(' ');
+    const greetingName = [firstName, lastName]
+      .filter((namePart) => namePart?.trim())
+      .join(' ')
+      || searchParams.get('name')?.trim();
 
     if (!accessToken || !refreshToken || !greetingName) {
       navigate('/login?error=oauth2', { replace: true });

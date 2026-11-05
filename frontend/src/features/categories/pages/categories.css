@@ -1,0 +1,229 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+.categories-page {
+  min-height: 100vh;
+  padding: clamp(24px, 5vw, 64px);
+  color: #172a24;
+  background: #f4f6ef;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.categories-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid #d5ddd2;
+}
+
+.categories-back {
+  display: inline-block;
+  margin-bottom: 14px;
+  color: #507263;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.categories-header h1,
+.category-form h2,
+.category-list-heading h2 {
+  margin: 0;
+  font-family: 'Space Grotesk', sans-serif;
+}
+
+.categories-header h1 {
+  font-size: 36px;
+}
+
+.categories-header > p {
+  margin: 0 0 5px;
+  color: #65756c;
+}
+
+.categories-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 48px;
+  padding-top: 32px;
+}
+
+.category-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  align-self: start;
+  padding: 22px;
+  border: 1px solid #d9e0d6;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.category-form h2,
+.category-list-heading h2 {
+  margin-bottom: 8px;
+  font-size: 19px;
+}
+
+.category-form label {
+  margin-top: 4px;
+  color: #51645a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.category-form input,
+.category-form select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #cbd6cc;
+  border-radius: 4px;
+  color: #172a24;
+  background: #fff;
+  font: inherit;
+}
+
+.category-form input:focus,
+.category-form select:focus {
+  border-color: #42715f;
+  outline: 2px solid #b9d48e;
+  outline-offset: 1px;
+}
+
+.category-form-actions,
+.category-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.category-form-actions {
+  margin-top: 8px;
+}
+
+.category-form button,
+.category-row-actions button {
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid #285944;
+  border-radius: 4px;
+  color: #fff;
+  background: #285944;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.category-form button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.category-form .category-cancel,
+.category-row-actions button {
+  border-color: #cbd6cc;
+  color: #314c40;
+  background: #fff;
+}
+
+.category-row-actions .category-delete {
+  border-color: #edceca;
+  color: #9c3930;
+  background: #fff;
+}
+
+.category-error {
+  margin: 0;
+  color: #a3312a;
+  font-size: 13px;
+}
+
+.category-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #d5ddd2;
+}
+
+.category-list-heading span {
+  display: grid;
+  width: 28px;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+  color: #285944;
+  background: #dce9d3;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.category-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.category-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 0;
+  border-bottom: 1px solid #dce2da;
+}
+
+.category-row > div:first-child {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.category-row strong {
+  font-weight: 700;
+}
+
+.category-type {
+  padding: 4px 8px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.category-type-expense {
+  color: #8e4434;
+  background: #f6e5dc;
+}
+
+.category-type-income {
+  color: #32634c;
+  background: #e0eedb;
+}
+
+.category-empty {
+  padding: 20px 0;
+  color: #6a796f;
+}
+
+@media (max-width: 700px) {
+  .categories-header {
+    align-items: start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .categories-layout {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .category-row {
+    align-items: start;
+    flex-direction: column;
+  }
+}

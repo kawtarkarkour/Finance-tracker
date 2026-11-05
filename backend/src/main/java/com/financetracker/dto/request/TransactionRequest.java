@@ -3,7 +3,6 @@ package com.financetracker.dto.request;
 import com.financetracker.model.TransactionType;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -22,12 +21,9 @@ public class TransactionRequest {
     @Size(max = 500, message = "Description must be 500 characters or fewer")
     private String description;
 
-    @NotNull(message = "Transaction date is required")
-    private LocalDate transactionDate;
 
-    @NotBlank(message = "Category is required")
-    @Size(max = 100, message = "Category must be 100 characters or fewer")
-    private String category;
+    @NotNull(message = "Category is required")
+    private Long categoryId;
 
     @NotNull(message = "Transaction type is required")
     private TransactionType type;

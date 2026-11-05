@@ -69,6 +69,26 @@ public class GlobalExceptionHandler {
         return notFound(ex.getMessage());
     }
 
+    @ExceptionHandler(CategoryNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleCategoryNotFound(CategoryNotFoundException ex) {
+        return notFound(ex.getMessage());
+    }
+
+    @ExceptionHandler(DuplicateCategoryException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateCategory(DuplicateCategoryException ex) {
+        return conflict(ex.getMessage());
+    }
+
+    @ExceptionHandler(CategoryInUseException.class)
+    public ResponseEntity<ErrorResponse> handleCategoryInUse(CategoryInUseException ex) {
+        return conflict(ex.getMessage());
+    }
+
+    @ExceptionHandler(CategoryTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleCategoryTypeMismatch(CategoryTypeMismatchException ex) {
+        return badRequest(ex.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
         return ResponseEntity.internalServerError()

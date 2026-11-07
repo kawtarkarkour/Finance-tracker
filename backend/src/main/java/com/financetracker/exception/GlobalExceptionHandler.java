@@ -69,6 +69,16 @@ public class GlobalExceptionHandler {
         return notFound(ex.getMessage());
     }
 
+    @ExceptionHandler(BudgetNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleBudgetNotFound(BudgetNotFoundException ex) {
+        return notFound(ex.getMessage());
+    }
+
+    @ExceptionHandler(DuplicateBudgetException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateBudget(DuplicateBudgetException ex) {
+        return conflict(ex.getMessage());
+    }
+
     @ExceptionHandler(CategoryNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleCategoryNotFound(CategoryNotFoundException ex) {
         return notFound(ex.getMessage());

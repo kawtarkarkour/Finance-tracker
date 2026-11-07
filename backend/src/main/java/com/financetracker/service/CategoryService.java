@@ -8,6 +8,7 @@ import com.financetracker.exception.DuplicateCategoryException;
 import com.financetracker.model.Category;
 import com.financetracker.model.User;
 import com.financetracker.repository.CategoryRepository;
+import com.financetracker.repository.BudgetRepository;
 import com.financetracker.repository.TransactionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ import java.util.List;
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final BudgetRepository budgetRepository;
     private final TransactionRepository transactionRepository;
 
     @Transactional(readOnly = true)
@@ -61,8 +63,9 @@ public class CategoryService {
     @Transactional
     public void deleteCategory(Long id, User user) {
         Category category = findOwnedCategory(id, user);
-        if (transactionRepository.existsByCategory_IdAndUser(id, user)) {
-            throw new CategoryInUseException("Category is used by one or more transactions");
+        if (transactionRepository.existsByCategory_IdAndUser(id, user)
+                || budgetRepository.existsByCategory_IdAndUser(id, user)) {
+            throw new CategoryInUseException("Category is used by one or more transactions or budgets");
         }
         categoryRepository.delete(category);
     }

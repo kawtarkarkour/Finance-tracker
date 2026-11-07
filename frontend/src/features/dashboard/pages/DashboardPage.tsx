@@ -24,6 +24,7 @@ export default function DashboardPage() {
         <h1>Welcome, {greetingName || firstName || 'there'}!</h1>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <Link to="/categories">Categories</Link>
+          <Link to="/budgets">Budgets</Link>
           <button type="button" onClick={handleLogout} disabled={isLoggingOut}>
             {isLoggingOut ? 'Logging out...' : 'Log out'}
           </button>

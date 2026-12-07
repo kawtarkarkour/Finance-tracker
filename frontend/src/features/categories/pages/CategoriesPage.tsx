@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { categoryApi, type Category, type TransactionType } from '../api/categoryApi';
+import ThemeToggle from '../../../components/ui/ThemeToggle';
 import './categories.css';
 
 const emptyForm = { name: '', type: 'EXPENSE' as TransactionType };
@@ -87,7 +88,10 @@ export default function CategoriesPage() {
           <Link className="categories-back" to="/dashboard">Dashboard</Link>
           <h1>Categories</h1>
         </div>
-        <p>Organize your income and expenses.</p>
+        <div className="categories-header-actions">
+          <p>Organize your income and expenses.</p>
+          <ThemeToggle />
+        </div>
       </header>
 
       <section className="categories-layout" aria-label="Category management">

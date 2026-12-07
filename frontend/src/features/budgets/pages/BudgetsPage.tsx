@@ -3,11 +3,17 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { categoryApi, type Category } from '../../categories/api/categoryApi';
 import { budgetApi, type Budget } from '../api/budgetApi';
+import { statisticsApi, type Statistics } from '../../dashboard/api/statisticsApi';
 import './budgets.css';
 
 const today = new Date();
 const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
 const emptyForm = { amount: '', month: currentMonth, categoryId: '' };
+const mad = new Intl.NumberFormat('fr-MA', {
+  style: 'currency',
+  currency: 'MAD',
+  minimumFractionDigits: 2,
+});
 
 function getErrorMessage(error: unknown) {
   if (axios.isAxiosError<{ message?: string }>(error)) {
@@ -29,16 +35,20 @@ export default function BudgetsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
+  const [statistics, setStatistics] = useState<Statistics | null>(null);
 
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [budgetResponse, categoryResponse] = await Promise.all([
+      const [year, month] = currentMonth.split('-').map(Number);
+      const [budgetResponse, categoryResponse, statisticsResponse] = await Promise.all([
         budgetApi.list(),
         categoryApi.list(),
+        statisticsApi.get(year, month),
       ]);
       setBudgets(budgetResponse.data);
       setCategories(categoryResponse.data.filter((category) => category.type === 'EXPENSE'));
+      setStatistics(statisticsResponse.data);
       setError('');
     } catch (loadError) {
       setError(getErrorMessage(loadError));
@@ -174,19 +184,42 @@ export default function BudgetsPage() {
           ) : (
             <ul>
               {budgets.map((budget) => (
-                <li className="budget-row" key={budget.id}>
-                  <div className="budget-details">
-                    <strong>{budget.categoryName}</strong>
-                    <span>{monthLabel(budget.month)}</span>
-                  </div>
-                  <strong className="budget-amount">
-                    {new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR' }).format(budget.amount)}
-                  </strong>
-                  <div className="budget-row-actions">
-                    <button type="button" onClick={() => handleEdit(budget)} aria-label={`Edit ${budget.categoryName} budget`}>Edit</button>
-                    <button className="budget-delete" type="button" onClick={() => void handleDelete(budget)} aria-label={`Delete ${budget.categoryName} budget`}>Delete</button>
-                  </div>
-                </li>
+                (() => {
+                  const limit = Number(budget.amount);
+                  const isCurrentMonth = budget.month.slice(0, 7) === currentMonth;
+                  const spent = isCurrentMonth
+                    ? statistics?.categoryBreakdown
+                        .filter((item) => item.categoryId === budget.categoryId)
+                        .reduce((sum, item) => sum + Number(item.total), 0) ?? 0
+                    : 0;
+                  const percent = limit === 0 ? 0 : Math.min((spent / limit) * 100, 100);
+                  const state = spent > limit ? 'over' : percent >= 80 ? 'warning' : 'ok';
+                  return (
+                    <li className="budget-row" key={budget.id}>
+                      <div className="budget-details">
+                        <strong>{budget.categoryName}</strong>
+                        <span>{monthLabel(budget.month)}</span>
+                      </div>
+                      <div className="budget-progress-block">
+                        <div className="budget-progress-label">
+                          <span className={`budget-status ${state}`}>
+                            {state === 'over' ? 'Over budget' : state === 'warning' ? 'Near limit' : 'On track'}
+                          </span>
+                          <strong className="budget-amount amount">
+                            {mad.format(spent)} / {mad.format(limit)}
+                          </strong>
+                        </div>
+                        <div className="budget-progress" aria-label={`${budget.categoryName}: ${Math.round(percent)}% used`}>
+                          <span className={state} style={{ width: `${percent}%` }} />
+                        </div>
+                      </div>
+                      <div className="budget-row-actions">
+                        <button type="button" onClick={() => handleEdit(budget)} aria-label={`Edit ${budget.categoryName} budget`}>Edit</button>
+                        <button className="budget-delete" type="button" onClick={() => void handleDelete(budget)} aria-label={`Delete ${budget.categoryName} budget`}>Delete</button>
+                      </div>
+                    </li>
+                  );
+                })()
               ))}
             </ul>
           )}

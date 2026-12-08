@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { categoryApi, type Category, type TransactionType } from '../api/categoryApi';
+import FinanceNavigation from '../../../components/layout/FinanceNavigation';
 import ThemeToggle from '../../../components/ui/ThemeToggle';
 import './categories.css';
 
@@ -83,6 +84,7 @@ export default function CategoriesPage() {
 
   return (
     <main className="categories-page">
+      <FinanceNavigation />
       <header className="categories-header">
         <div>
           <Link className="categories-back" to="/dashboard">Dashboard</Link>

@@ -1,20 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import {
-  LayoutDashboard,
-  LogOut,
-  Pencil,
-  PiggyBank,
-  Plus,
-  ReceiptText,
-  Tags,
-  Trash2,
-  X,
-} from 'lucide-react';
-import { authApi } from '../../auth/api/authApi';
-import { useAuthStore } from '../../auth/store/authStore';
+import { Pencil, Plus, ReceiptText, Trash2, X } from 'lucide-react';
 import { categoryApi, type Category, type TransactionType } from '../../categories/api/categoryApi';
+import FinanceNavigation from '../../../components/layout/FinanceNavigation';
 import ThemeToggle from '../../../components/ui/ThemeToggle';
 import { transactionService, type TransactionPayload } from '../../../services/transactionService';
 import type { Transaction } from '../../../types/transaction';
@@ -49,9 +37,6 @@ function transactionDate(transaction: Transaction) {
 }
 
 export default function TransactionsPage() {
-  const navigate = useNavigate();
-  const clearAuth = useAuthStore((state) => state.clearAuth);
-  const firstName = useAuthStore((state) => state.user?.firstName);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -168,12 +153,6 @@ export default function TransactionsPage() {
     }
   };
 
-  const handleLogout = async () => {
-    await authApi.logout().catch(() => undefined);
-    clearAuth();
-    navigate('/login', { replace: true });
-  };
-
   const clearFilters = () => {
     setTypeFilter('ALL');
     setCategoryFilter('ALL');
@@ -185,30 +164,7 @@ export default function TransactionsPage() {
 
   return (
     <main className="transactions-shell">
-      <aside className="transactions-sidebar">
-        <Link className="transactions-brand" to="/dashboard" aria-label="Finance Tracker dashboard">
-          <span>F</span>
-          <strong>Finance Tracker</strong>
-        </Link>
-        <nav className="transactions-nav" aria-label="Primary navigation">
-          <Link to="/dashboard"><LayoutDashboard size={18} /><span>Overview</span></Link>
-          <Link className="active" to="/transactions"><ReceiptText size={18} /><span>Transactions</span></Link>
-          <Link to="/budgets"><PiggyBank size={18} /><span>Budgets</span></Link>
-          <Link to="/categories"><Tags size={18} /><span>Categories</span></Link>
-        </nav>
-        <div className="transactions-user">
-          <div className="transactions-avatar" aria-hidden="true">
-            {(firstName || 'U').charAt(0).toUpperCase()}
-          </div>
-          <div>
-            <strong>{firstName || 'My account'}</strong>
-            <span>Personal ledger</span>
-          </div>
-          <button type="button" onClick={() => void handleLogout()} aria-label="Log out">
-            <LogOut size={17} />
-          </button>
-        </div>
-      </aside>
+      <FinanceNavigation />
 
       <section className="transactions-main">
         <header className="transactions-header">
@@ -404,12 +360,6 @@ export default function TransactionsPage() {
         </div>
       )}
 
-      <nav className="transactions-mobile-nav" aria-label="Mobile navigation">
-        <Link to="/dashboard"><LayoutDashboard size={20} /><span>Overview</span></Link>
-        <Link className="active" to="/transactions"><ReceiptText size={20} /><span>Transactions</span></Link>
-        <Link to="/budgets"><PiggyBank size={20} /><span>Budgets</span></Link>
-        <Link to="/categories"><Tags size={20} /><span>Categories</span></Link>
-      </nav>
     </main>
   );
 }

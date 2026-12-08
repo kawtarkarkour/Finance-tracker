@@ -1,14 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import {
-  BarChart3,
-  LayoutDashboard,
-  LogOut,
-  PiggyBank,
-  ReceiptText,
-  Tags,
-  WalletCards,
-} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { BarChart3, WalletCards } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -21,9 +13,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { authApi } from '../../auth/api/authApi';
 import { useAuthStore } from '../../auth/store/authStore';
 import { budgetApi, type Budget } from '../../budgets/api/budgetApi';
+import FinanceNavigation from '../../../components/layout/FinanceNavigation';
 import ThemeToggle from '../../../components/ui/ThemeToggle';
 import { transactionService } from '../../../services/transactionService';
 import type { Transaction } from '../../../types/transaction';
@@ -49,8 +41,6 @@ function shortMonth(month: string) {
 }
 
 export default function DashboardPage() {
-  const navigate = useNavigate();
-  const clearAuth = useAuthStore((state) => state.clearAuth);
   const greetingName = useAuthStore((state) => state.greetingName);
   const firstName = useAuthStore((state) => state.user?.firstName);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
@@ -59,7 +49,6 @@ export default function DashboardPage() {
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -97,13 +86,6 @@ export default function DashboardPage() {
     [transactions],
   );
 
-  const handleLogout = async () => {
-    setIsLoggingOut(true);
-    await authApi.logout().catch(() => undefined);
-    clearAuth();
-    navigate('/login', { replace: true });
-  };
-
   const pieColors = ['#0F766E', '#E9A23B', '#2F9E6B', '#D9533B', '#6B7A7F', '#9A7A42'];
   const monthlyData = statistics?.monthlyTrend.map((item) => ({
     month: shortMonth(item.month),
@@ -120,40 +102,7 @@ export default function DashboardPage() {
 
   return (
     <main className="dashboard-shell">
-      <aside className="dashboard-sidebar">
-        <Link className="dashboard-brand" to="/dashboard" aria-label="Finance Tracker dashboard">
-          <span className="dashboard-brand-mark">F</span>
-          <span>Finance Tracker</span>
-        </Link>
-
-        <nav className="dashboard-nav" aria-label="Primary navigation">
-          <Link className="dashboard-nav-link active" to="/dashboard">
-            <LayoutDashboard size={18} /><span>Overview</span>
-          </Link>
-          <Link className="dashboard-nav-link" to="/transactions">
-            <ReceiptText size={18} /><span>Transactions</span>
-          </Link>
-          <Link className="dashboard-nav-link" to="/budgets">
-            <PiggyBank size={18} /><span>Budgets</span>
-          </Link>
-          <Link className="dashboard-nav-link" to="/categories">
-            <Tags size={18} /><span>Categories</span>
-          </Link>
-        </nav>
-
-        <div className="dashboard-user">
-          <div className="dashboard-avatar" aria-hidden="true">
-            {(firstName || greetingName || 'U').charAt(0).toUpperCase()}
-          </div>
-          <div>
-            <strong>{greetingName || firstName || 'My account'}</strong>
-            <span>Personal ledger</span>
-          </div>
-          <button type="button" onClick={() => void handleLogout()} disabled={isLoggingOut} aria-label="Log out">
-            <LogOut size={17} />
-          </button>
-        </div>
-      </aside>
+      <FinanceNavigation />
 
       <section className="dashboard-main">
         <header className="dashboard-header">
@@ -341,12 +290,6 @@ export default function DashboardPage() {
         ) : null}
       </section>
 
-      <nav className="dashboard-mobile-nav" aria-label="Mobile navigation">
-        <Link className="active" to="/dashboard"><LayoutDashboard size={20} /><span>Overview</span></Link>
-        <Link to="/transactions"><ReceiptText size={20} /><span>Transactions</span></Link>
-        <Link to="/budgets"><PiggyBank size={20} /><span>Budgets</span></Link>
-        <Link to="/categories"><Tags size={20} /><span>Categories</span></Link>
-      </nav>
     </main>
   );
 }

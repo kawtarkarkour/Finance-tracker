@@ -1,5 +1,6 @@
 .budgets-page {
   min-height: 100vh;
+  margin-left: 248px;
   padding: 40px clamp(24px, 5vw, 64px) 56px;
   color: var(--ink);
   background: var(--background);
@@ -38,6 +39,22 @@
   margin: 0 0 5px;
   color: var(--muted);
   font-size: 13px;
+}
+
+.budgets-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.budgets-header-actions .theme-toggle {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--surface);
+  cursor: pointer;
 }
 
 .budgets-layout {
@@ -295,6 +312,10 @@
 }
 
 @media (max-width: 980px) {
+  .budgets-page {
+    margin-left: 210px;
+  }
+
   .budgets-layout {
     grid-template-columns: 300px minmax(0, 1fr);
   }
@@ -306,6 +327,7 @@
 
 @media (max-width: 720px) {
   .budgets-page {
+    margin-left: 0;
     padding: 24px 16px 88px;
   }
 

@@ -1,5 +1,6 @@
 .categories-page {
   min-height: 100vh;
+  margin-left: 248px;
   padding: 40px clamp(24px, 5vw, 64px) 56px;
   color: var(--ink);
   background: var(--background);
@@ -263,6 +264,10 @@
 }
 
 @media (max-width: 980px) {
+  .categories-page {
+    margin-left: 210px;
+  }
+
   .categories-layout {
     grid-template-columns: 300px minmax(0, 1fr);
   }
@@ -270,6 +275,7 @@
 
 @media (max-width: 720px) {
   .categories-page {
+    margin-left: 0;
     padding: 24px 16px 88px;
   }
 

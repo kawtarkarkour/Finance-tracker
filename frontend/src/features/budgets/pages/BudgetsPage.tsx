@@ -4,6 +4,8 @@ import axios from 'axios';
 import { categoryApi, type Category } from '../../categories/api/categoryApi';
 import { budgetApi, type Budget } from '../api/budgetApi';
 import { statisticsApi, type Statistics } from '../../dashboard/api/statisticsApi';
+import FinanceNavigation from '../../../components/layout/FinanceNavigation';
+import ThemeToggle from '../../../components/ui/ThemeToggle';
 import './budgets.css';
 
 const today = new Date();
@@ -117,12 +119,16 @@ export default function BudgetsPage() {
 
   return (
     <main className="budgets-page">
+      <FinanceNavigation />
       <header className="budgets-header">
         <div>
           <Link className="budgets-back" to="/dashboard">Dashboard</Link>
           <h1>Budgets</h1>
         </div>
-        <p>Set a monthly limit for each expense category.</p>
+        <div className="budgets-header-actions">
+          <p>Set a monthly limit for each expense category.</p>
+          <ThemeToggle />
+        </div>
       </header>
 
       <section className="budgets-layout" aria-label="Budget management">

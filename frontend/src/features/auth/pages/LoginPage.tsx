@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
+import { env } from '../../../config/env';
 import { authApi } from '../api/authApi';
 import AuthLayout from '../components/AuthLayout';
 import { useAuthStore } from '../store/authStore';
@@ -86,7 +87,7 @@ export default function LoginPage() {
       </button>
 
       <div className="divider"><span>or continue with</span></div>
-      <a className="google-button" href="http://localhost:8089/oauth2/authorization/google">
+      <a className="google-button" href={`${env.apiUrl}/oauth2/authorization/google`}>
         <span className="google-icon" aria-hidden="true">G</span>
         Continue with Google
       </a>

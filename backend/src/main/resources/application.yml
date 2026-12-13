@@ -52,7 +52,14 @@ application:
       refresh-token:
         expiration: 604800000 # 7 days in ms
 
-  frontend-url: ${FRONTEND_URL:http://localhost:5173} # For email links
+  frontend-url: ${FRONTEND_URL:http://localhost:5173} # Frontend origin for email and OAuth links
 
 server:
   port: ${SERVER_PORT:8089}
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

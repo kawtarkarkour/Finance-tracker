@@ -17,6 +17,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.beans.factory.annotation.Value;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,6 +31,9 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
     private final UserRepository userRepository;
     private final JwtUtil jwtService; 
     private final PasswordEncoder passwordEncoder;
+
+    @Value("${application.frontend-url:http://localhost:5173}")
+    private String frontendUrl = "http://localhost:5173";
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request,
@@ -80,7 +84,8 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         String displayName = user.getFirstName()
             + (user.getLastName().isBlank() ? "" : " " + user.getLastName());
 
-        String redirectUrl = UriComponentsBuilder.fromUriString("http://localhost:5173/oauth2/redirect")
+        String redirectUrl = UriComponentsBuilder.fromUriString(
+                frontendUrl.replaceAll("/+$", "") + "/oauth2/redirect")
             .queryParam("token", token)
             .queryParam("refreshToken", refreshToken)
             .queryParam("name", displayName)

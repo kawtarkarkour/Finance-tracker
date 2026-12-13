@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.user.OAuth2User;
@@ -27,6 +28,7 @@ class OAuth2LoginSuccessHandlerTest {
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
         OAuth2LoginSuccessHandler handler =
                 new OAuth2LoginSuccessHandler(repository, jwtUtil, passwordEncoder);
+        ReflectionTestUtils.setField(handler, "frontendUrl", "https://finance.example/");
         OAuth2User oauthUser = mock(OAuth2User.class);
         Authentication authentication = mock(Authentication.class);
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -43,6 +45,8 @@ class OAuth2LoginSuccessHandlerTest {
 
         handler.onAuthenticationSuccess(new MockHttpServletRequest(), response, authentication);
 
+        assertTrue(response.getRedirectedUrl().startsWith(
+                "https://finance.example/oauth2/redirect?"));
         var savedUserCaptor = org.mockito.ArgumentCaptor.forClass(User.class);
         verify(repository).save(savedUserCaptor.capture());
         User savedUser = savedUserCaptor.getValue();

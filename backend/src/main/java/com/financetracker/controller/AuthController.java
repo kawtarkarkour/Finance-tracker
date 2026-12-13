@@ -8,9 +8,14 @@ import com.financetracker.model.User;
 import com.financetracker.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.bind.annotation.*;
+
+import java.net.URI;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -18,6 +23,9 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+
+    @Value("${application.frontend-url:http://localhost:5173}")
+    private String frontendUrl = "http://localhost:5173";
 
     // ── Public endpoints ──────────────────────────────────────────────────────
 
@@ -31,8 +39,17 @@ public ResponseEntity<ApiResponse> register(
 }
 
     @GetMapping("/verify-email")
-    public ResponseEntity<ApiResponse> verifyEmail(@RequestParam String token) {
-        return ResponseEntity.ok(authService.verifyEmail(token));
+    public ResponseEntity<Void> verifyEmail(@RequestParam String token) {
+        authService.verifyEmail(token);
+        URI loginUri = UriComponentsBuilder
+                .fromUriString(frontendUrl.replaceAll("/+$", ""))
+                .path("/login")
+                .queryParam("verified", "true")
+                .build()
+                .toUri();
+        return ResponseEntity.status(HttpStatus.SEE_OTHER)
+                .location(loginUri)
+                .build();
     }
 
     @PostMapping("/resend-verification")

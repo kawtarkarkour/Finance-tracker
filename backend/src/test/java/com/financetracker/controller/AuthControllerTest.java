@@ -7,6 +7,8 @@ import com.financetracker.dto.response.AuthResponse;
 import com.financetracker.model.User;
 import com.financetracker.service.AuthService;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -28,6 +30,20 @@ class AuthControllerTest {
         assertSame(login, controller.login(loginRequest).getBody());
         verify(service).register(registerRequest);
         verify(service).login(loginRequest);
+    }
+
+    @Test
+    void verifyEmailRedirectsToConfiguredFrontendLoginAfterSuccessfulVerification() {
+        AuthService service = mock(AuthService.class);
+        AuthController controller = new AuthController(service);
+        ReflectionTestUtils.setField(controller, "frontendUrl", "https://finance.example.com/");
+
+        var response = controller.verifyEmail("verification-token");
+
+        assertEquals(HttpStatus.SEE_OTHER, response.getStatusCode());
+        assertEquals("https://finance.example.com/login?verified=true",
+                response.getHeaders().getLocation().toString());
+        verify(service).verifyEmail("verification-token");
     }
 
     @Test

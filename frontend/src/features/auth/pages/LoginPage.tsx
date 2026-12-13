@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { env } from '../../../config/env';
 import { authApi } from '../api/authApi';
@@ -31,9 +31,11 @@ function getErrorMessage(error: unknown) {
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const setAuth = useAuthStore((state) => state.setAuth);
   const [serverError, setServerError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const emailVerified = searchParams.get('verified') === 'true';
   const {
     register,
     handleSubmit,
@@ -64,6 +66,11 @@ export default function LoginPage() {
     >
       <form className="auth-form" onSubmit={handleSubmit(onSubmit)} noValidate>
         {serverError && <p className="form-error" role="alert">{serverError}</p>}
+        {emailVerified && (
+          <p className="form-success" role="status">
+            Your email is verified. Sign in to continue.
+          </p>
+        )}
 
         <div className="field-group">
           <label htmlFor="login-email">Email address</label>

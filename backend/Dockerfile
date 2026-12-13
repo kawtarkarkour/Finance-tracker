@@ -17,5 +17,5 @@ COPY --from=build --chown=app:app /workspace/target/*.jar /app/app.jar
 USER app
 EXPOSE 8089
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=10 \
-  CMD wget -q -O /dev/null http://127.0.0.1:8089/actuator/health || exit 1
+  CMD wget -q -O /dev/null http://127.0.0.1:8089/actuator/health/liveness || exit 1
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

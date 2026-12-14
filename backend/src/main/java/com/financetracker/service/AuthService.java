@@ -118,6 +118,13 @@ public class AuthService {
     }
 
     @Transactional
+    public UserResponse updateProfile(UpdateProfileRequest request, User currentUser) {
+        currentUser.setFirstName(request.getFirstName().trim());
+        currentUser.setLastName(request.getLastName().trim());
+        return toUserResponse(userRepository.save(currentUser));
+    }
+
+    @Transactional
     public ApiResponse changePassword(ChangePasswordRequest request, User currentUser) {
         if (!passwordEncoder.matches(request.getCurrentPassword(), currentUser.getPassword()))
             throw new BadCredentialsException("Current password is incorrect");
@@ -180,6 +187,7 @@ public class AuthService {
                 .lastName(user.getLastName())
                 .email(user.getEmail())
                 .role(user.getRole())
+                .provider(user.getProvider())
                 .enabled(user.isEnabled())
                 .build();
     }

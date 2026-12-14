@@ -4,6 +4,7 @@ import com.financetracker.config.JwtUtil;
 import com.financetracker.dto.request.*;
 import com.financetracker.dto.response.ApiResponse;
 import com.financetracker.dto.response.AuthResponse;
+import com.financetracker.dto.response.UserResponse;
 import com.financetracker.exception.AccountNotVerifiedException;
 import com.financetracker.exception.EmailAlreadyExistsException;
 import com.financetracker.exception.InvalidTokenException;
@@ -279,6 +280,24 @@ class AuthServiceTest {
         when(passwordEncoder.encode("new-password")).thenReturn("encoded-new-password");
         assertTrue(authService.changePassword(request, user).isSuccess());
         assertEquals("encoded-new-password", user.getPassword());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void updateProfileTrimsNamesAndReturnsUpdatedUser() {
+        UpdateProfileRequest request = new UpdateProfileRequest();
+        request.setFirstName("  Ada ");
+        request.setLastName(" Lovelace  ");
+        when(userRepository.save(user)).thenReturn(user);
+
+        UserResponse response = authService.updateProfile(request, user);
+
+        assertEquals("Ada", user.getFirstName());
+        assertEquals("Lovelace", user.getLastName());
+        assertEquals("Ada", response.getFirstName());
+        assertEquals("Lovelace", response.getLastName());
+        assertEquals(user.getEmail(), response.getEmail());
+        assertEquals(user.getProvider(), response.getProvider());
         verify(userRepository).save(user);
     }
 

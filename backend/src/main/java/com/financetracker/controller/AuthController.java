@@ -99,8 +99,16 @@ public ResponseEntity<ApiResponse> register(
                 .lastName(currentUser.getLastName())
                 .email(currentUser.getEmail())
                 .role(currentUser.getRole())
+                .provider(currentUser.getProvider())
                 .enabled(currentUser.isEnabled())
                 .build());
+    }
+
+    @PatchMapping("/profile")
+    public ResponseEntity<UserResponse> updateProfile(
+            @Valid @RequestBody UpdateProfileRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(authService.updateProfile(request, currentUser));
     }
 }
 

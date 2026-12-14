@@ -7,6 +7,7 @@ import DashboardPage from '../features/dashboard/pages/DashboardPage';
 import CategoriesPage from '../features/categories/pages/CategoriesPage';
 import BudgetsPage from '../features/budgets/pages/BudgetsPage';
 import TransactionsPage from '../features/transactions/pages/TransactionsPage';
+import AccountSettingsPage from '../features/account/pages/AccountSettingsPage';
 import ProtectedRoute from '../routes/ProtectedRoute';
 import PublicRoute from '../routes/PublicRoute';
 
@@ -64,6 +65,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <TransactionsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'settings',
+        element: (
+          <ProtectedRoute>
+            <AccountSettingsPage />
           </ProtectedRoute>
         ),
       },

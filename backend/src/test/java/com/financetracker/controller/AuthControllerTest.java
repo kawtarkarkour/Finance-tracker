@@ -2,6 +2,7 @@ package com.financetracker.controller;
 
 import com.financetracker.dto.request.LoginRequest;
 import com.financetracker.dto.request.RegisterRequest;
+import com.financetracker.dto.request.UpdateProfileRequest;
 import com.financetracker.dto.response.ApiResponse;
 import com.financetracker.dto.response.AuthResponse;
 import com.financetracker.model.User;
@@ -60,6 +61,25 @@ class AuthControllerTest {
         assertEquals("Ada", controller.me(user).getBody().getFirstName());
         assertEquals("ada@example.com", controller.me(user).getBody().getEmail());
         assertTrue(controller.me(user).getBody().isEnabled());
+        assertEquals(user.getProvider(), controller.me(user).getBody().getProvider());
         verify(service).logout(user);
+    }
+
+    @Test
+    void updateProfileDelegatesRequestAndAuthenticatedUser() {
+        AuthService service = mock(AuthService.class);
+        AuthController controller = new AuthController(service);
+        User user = User.builder().id(8L).firstName("Ada").lastName("Lovelace")
+                .email("ada@example.com").enabled(true).build();
+        UpdateProfileRequest request = new UpdateProfileRequest();
+        request.setFirstName("Ada");
+        request.setLastName("Lovelace");
+        var updatedProfile = com.financetracker.dto.response.UserResponse.builder()
+                .id(user.getId()).firstName("Ada").lastName("Lovelace")
+                .email(user.getEmail()).enabled(true).build();
+        when(service.updateProfile(request, user)).thenReturn(updatedProfile);
+
+        assertSame(updatedProfile, controller.updateProfile(request, user).getBody());
+        verify(service).updateProfile(request, user);
     }
 }

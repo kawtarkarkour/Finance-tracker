@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, LogOut, PiggyBank, ReceiptText, Tags } from 'lucide-react';
+import { LayoutDashboard, LogOut, PiggyBank, ReceiptText, Settings, Tags } from 'lucide-react';
 import { authApi } from '../../features/auth/api/authApi';
 import { useAuthStore } from '../../features/auth/store/authStore';
 import './finance-navigation.css';
@@ -9,6 +9,7 @@ const navigationItems = [
   { label: 'Transactions', path: '/transactions', Icon: ReceiptText },
   { label: 'Budgets', path: '/budgets', Icon: PiggyBank },
   { label: 'Categories', path: '/categories', Icon: Tags },
+  { label: 'Settings', path: '/settings', Icon: Settings },
 ];
 
 export default function FinanceNavigation() {

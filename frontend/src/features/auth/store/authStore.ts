@@ -9,6 +9,7 @@ type AuthState = {
   refreshToken: string | null;
   isAuthenticated: boolean;
   setAuth: (payload: AuthResponse) => void;
+  setUser: (user: User) => void;
   setOAuthTokens: (accessToken: string, refreshToken: string, greetingName: string) => void;
   clearAuth: () => void;
 };
@@ -28,6 +29,11 @@ export const useAuthStore = create<AuthState>()(
           accessToken: payload.accessToken,
           refreshToken: payload.refreshToken,
           isAuthenticated: true,
+        }),
+      setUser: (user) =>
+        set({
+          user,
+          greetingName: user.firstName,
         }),
       setOAuthTokens: (accessToken, refreshToken, greetingName) =>
         set({

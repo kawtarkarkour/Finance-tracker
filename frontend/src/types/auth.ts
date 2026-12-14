@@ -6,6 +6,7 @@ export interface User {
   lastName: string;
   email: string;
   role: Role;
+  provider?: 'LOCAL' | 'GOOGLE';
   enabled: boolean;
 }
 
@@ -31,4 +32,15 @@ export interface RegisterRequest {
 
 export interface RefreshTokenRequest {
   refreshToken: string;
+}
+
+export interface UpdateProfileRequest {
+  firstName: string;
+  lastName: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
 }

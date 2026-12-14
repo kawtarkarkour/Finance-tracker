@@ -1,5 +1,13 @@
 import { apiClient } from '../../../lib/apiClient';
-import type { AuthResponse, LoginRequest, RefreshTokenRequest, RegisterRequest } from '../../../types/auth';
+import type {
+  AuthResponse,
+  ChangePasswordRequest,
+  LoginRequest,
+  RefreshTokenRequest,
+  RegisterRequest,
+  UpdateProfileRequest,
+  User,
+} from '../../../types/auth';
 
 export const authApi = {
   register: (payload: RegisterRequest) =>
@@ -8,7 +16,13 @@ export const authApi = {
   login: (payload: LoginRequest) =>
     apiClient.post<AuthResponse>('/auth/login', payload),
 
-  me: () => apiClient.get('/auth/me'),
+  me: () => apiClient.get<User>('/auth/me'),
+
+  updateProfile: (payload: UpdateProfileRequest) =>
+    apiClient.patch<User>('/auth/profile', payload),
+
+  changePassword: (payload: ChangePasswordRequest) =>
+    apiClient.post<{ success: boolean; message: string }>('/auth/change-password', payload),
 
   refreshToken: (payload: RefreshTokenRequest) =>
     apiClient.post<AuthResponse>('/auth/refresh-token', payload),

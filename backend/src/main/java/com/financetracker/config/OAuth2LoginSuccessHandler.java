@@ -16,6 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.beans.factory.annotation.Value;
 import org.slf4j.Logger;
@@ -29,7 +30,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
     private static final Logger logger = LoggerFactory.getLogger(OAuth2LoginSuccessHandler.class);
 
     private final UserRepository userRepository;
-    private final JwtUtil jwtService; 
+    private final OAuth2CodeStore codeStore;
     private final PasswordEncoder passwordEncoder;
 
     @Value("${application.frontend-url:http://localhost:5173}")
@@ -79,19 +80,17 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
                 return userRepository.save(newUser);
             });
 
-        String token = jwtService.generateAccessToken(user);
-        String refreshToken = jwtService.generateRefreshToken(user);
-        String displayName = user.getFirstName()
-            + (user.getLastName().isBlank() ? "" : " " + user.getLastName());
-
+        
         String redirectUrl = UriComponentsBuilder.fromUriString(
                 frontendUrl.replaceAll("/+$", "") + "/oauth2/redirect")
-            .queryParam("token", token)
-            .queryParam("refreshToken", refreshToken)
-            .queryParam("name", displayName)
-            .queryParam("firstName", user.getFirstName())
-            .queryParam("lastName", user.getLastName())
+            .queryParam("code", codeStore.create(user.getEmail()))
             .build().encode().toUriString();
+
+        // The API uses JWTs, so drop the temporary OAuth session.
+        SecurityContextHolder.clearContext();
+        if (request.getSession(false) != null) {
+            request.getSession(false).invalidate();
+        }
 
         response.sendRedirect(redirectUrl);
     }

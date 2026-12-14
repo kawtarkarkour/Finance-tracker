@@ -62,6 +62,11 @@ public ResponseEntity<ApiResponse> register(
         return ResponseEntity.ok(authService.login(request));
     }
 
+    @PostMapping("/oauth2/exchange")
+    public ResponseEntity<AuthResponse> exchangeOAuth2Code(@Valid @RequestBody OAuth2CodeRequest request) {
+        return ResponseEntity.ok(authService.exchangeOAuth2Code(request.getCode()));
+    }
+
     @PostMapping("/refresh-token")
     public ResponseEntity<AuthResponse> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
         return ResponseEntity.ok(authService.refreshToken(request));

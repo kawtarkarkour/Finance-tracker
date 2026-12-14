@@ -1,0 +1,517 @@
+diff --git a/backend/src/main/java/com/financetracker/config/JwtAuthFilter.java b/backend/src/main/java/com/financetracker/config/JwtAuthFilter.java
+index 343ff52..8565727 100644
+--- a/backend/src/main/java/com/financetracker/config/JwtAuthFilter.java
++++ b/backend/src/main/java/com/financetracker/config/JwtAuthFilter.java
+@@ -49,7 +49,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
+         if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+             UserDetails userDetails = userDetailsService.loadUserByUsername(userEmail);
+ 
+-            if (jwtUtil.isTokenValid(jwt, userDetails)) {
++            if (jwtUtil.isTokenValid(jwt, userDetails) && jwtUtil.isAccessToken(jwt)) {
+                 UsernamePasswordAuthenticationToken authToken =
+                         new UsernamePasswordAuthenticationToken(
+                                 userDetails, null, userDetails.getAuthorities());
+diff --git a/backend/src/main/java/com/financetracker/config/JwtUtil.java b/backend/src/main/java/com/financetracker/config/JwtUtil.java
+index e940643..afb9217 100644
+--- a/backend/src/main/java/com/financetracker/config/JwtUtil.java
++++ b/backend/src/main/java/com/financetracker/config/JwtUtil.java
+@@ -9,8 +9,8 @@ import org.springframework.stereotype.Component;
+ 
+ import javax.crypto.SecretKey;
+ import java.util.Date;
+-import java.util.HashMap;
+ import java.util.Map;
++import java.util.UUID;
+ import java.util.function.Function;
+ 
+ @Component
+@@ -28,11 +28,11 @@ public class JwtUtil {
+     // ── Token generation ──────────────────────────────────────────────────────
+ 
+     public String generateAccessToken(UserDetails userDetails) {
+-        return buildToken(new HashMap<>(), userDetails, jwtExpiration);
++        return buildToken(Map.of("type", "access"), userDetails, jwtExpiration);
+     }
+ 
+     public String generateRefreshToken(UserDetails userDetails) {
+-        return buildToken(new HashMap<>(), userDetails, refreshExpiration);
++        return buildToken(Map.of("type", "refresh"), userDetails, refreshExpiration);
+     }
+ 
+     private String buildToken(Map<String, Object> extraClaims,
+@@ -40,6 +40,7 @@ public class JwtUtil {
+                                long expiration) {
+         return Jwts.builder()
+                 .claims(extraClaims)
++                .id(UUID.randomUUID().toString())
+                 .subject(userDetails.getUsername())
+                 .issuedAt(new Date())
+                 .expiration(new Date(System.currentTimeMillis() + expiration))
+@@ -58,6 +59,14 @@ public class JwtUtil {
+         }
+     }
+ 
++    public boolean isAccessToken(String token) {
++        return "access".equals(extractClaim(token, claims -> claims.get("type", String.class)));
++    }
++
++    public boolean isRefreshToken(String token) {
++        return "refresh".equals(extractClaim(token, claims -> claims.get("type", String.class)));
++    }
++
+     public boolean isTokenExpired(String token) {
+         try {
+             return extractExpiration(token).before(new Date());
+diff --git a/backend/src/main/java/com/financetracker/config/OAuth2CodeStore.java b/backend/src/main/java/com/financetracker/config/OAuth2CodeStore.java
+new file mode 100644
+index 0000000..8e96872
+--- /dev/null
++++ b/backend/src/main/java/com/financetracker/config/OAuth2CodeStore.java
+@@ -0,0 +1,34 @@
++package com.financetracker.config;
++
++import org.springframework.stereotype.Component;
++
++import java.time.Instant;
++import java.util.Map;
++import java.util.Optional;
++import java.util.UUID;
++import java.util.concurrent.ConcurrentHashMap;
++
++/** Short-lived, single-use codes for Google login. In memory: one backend instance only. */
++@Component
++public class OAuth2CodeStore {
++
++    private static final long LIFETIME_SECONDS = 60;
++
++    private record Entry(String email, Instant expiresAt) {}
++
++    private final Map<String, Entry> codes = new ConcurrentHashMap<>();
++
++    public String create(String email) {
++        codes.values().removeIf(entry -> Instant.now().isAfter(entry.expiresAt()));
++        String code = UUID.randomUUID().toString();
++        codes.put(code, new Entry(email, Instant.now().plusSeconds(LIFETIME_SECONDS)));
++        return code;
++    }
++
++    /** Returns the email once, then forgets the code. */
++    public Optional<String> consume(String code) {
++        return Optional.ofNullable(codes.remove(code))
++                .filter(entry -> Instant.now().isBefore(entry.expiresAt()))
++                .map(Entry::email);
++    }
++}
+diff --git a/backend/src/main/java/com/financetracker/config/OAuth2LoginSuccessHandler.java b/backend/src/main/java/com/financetracker/config/OAuth2LoginSuccessHandler.java
+index d1ff85e..1c90d53 100644
+--- a/backend/src/main/java/com/financetracker/config/OAuth2LoginSuccessHandler.java
++++ b/backend/src/main/java/com/financetracker/config/OAuth2LoginSuccessHandler.java
+@@ -16,6 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
+ import jakarta.servlet.http.HttpServletResponse;
+ import lombok.RequiredArgsConstructor;
+ import org.springframework.security.core.Authentication;
++import org.springframework.security.core.context.SecurityContextHolder;
+ import org.springframework.security.crypto.password.PasswordEncoder;
+ import org.springframework.beans.factory.annotation.Value;
+ import org.slf4j.Logger;
+@@ -29,7 +30,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
+     private static final Logger logger = LoggerFactory.getLogger(OAuth2LoginSuccessHandler.class);
+ 
+     private final UserRepository userRepository;
+-    private final JwtUtil jwtService; 
++    private final OAuth2CodeStore codeStore;
+     private final PasswordEncoder passwordEncoder;
+ 
+     @Value("${application.frontend-url:http://localhost:5173}")
+@@ -79,20 +80,18 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
+                 return userRepository.save(newUser);
+             });
+ 
+-        String token = jwtService.generateAccessToken(user);
+-        String refreshToken = jwtService.generateRefreshToken(user);
+-        String displayName = user.getFirstName()
+-            + (user.getLastName().isBlank() ? "" : " " + user.getLastName());
+-
++        // Tokens are issued later by POST /api/v1/auth/oauth2/exchange, never put in the URL.
+         String redirectUrl = UriComponentsBuilder.fromUriString(
+                 frontendUrl.replaceAll("/+$", "") + "/oauth2/redirect")
+-            .queryParam("token", token)
+-            .queryParam("refreshToken", refreshToken)
+-            .queryParam("name", displayName)
+-            .queryParam("firstName", user.getFirstName())
+-            .queryParam("lastName", user.getLastName())
++            .queryParam("code", codeStore.create(user.getEmail()))
+             .build().encode().toUriString();
+ 
++        // The API uses JWTs, so drop the temporary OAuth session.
++        SecurityContextHolder.clearContext();
++        if (request.getSession(false) != null) {
++            request.getSession(false).invalidate();
++        }
++
+         response.sendRedirect(redirectUrl);
+     }
+ }
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/financetracker/controller/AuthController.java b/backend/src/main/java/com/financetracker/controller/AuthController.java
+index e2a6b5d..1c7c84f 100644
+--- a/backend/src/main/java/com/financetracker/controller/AuthController.java
++++ b/backend/src/main/java/com/financetracker/controller/AuthController.java
+@@ -62,6 +62,11 @@ public ResponseEntity<ApiResponse> register(
+         return ResponseEntity.ok(authService.login(request));
+     }
+ 
++    @PostMapping("/oauth2/exchange")
++    public ResponseEntity<AuthResponse> exchangeOAuth2Code(@Valid @RequestBody OAuth2CodeRequest request) {
++        return ResponseEntity.ok(authService.exchangeOAuth2Code(request.getCode()));
++    }
++
+     @PostMapping("/refresh-token")
+     public ResponseEntity<AuthResponse> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
+         return ResponseEntity.ok(authService.refreshToken(request));
+diff --git a/backend/src/main/java/com/financetracker/dto/request/OAuth2CodeRequest.java b/backend/src/main/java/com/financetracker/dto/request/OAuth2CodeRequest.java
+new file mode 100644
+index 0000000..01c522e
+--- /dev/null
++++ b/backend/src/main/java/com/financetracker/dto/request/OAuth2CodeRequest.java
+@@ -0,0 +1,11 @@
++package com.financetracker.dto.request;
++
++import jakarta.validation.constraints.NotBlank;
++import lombok.Data;
++
++@Data
++public class OAuth2CodeRequest {
++
++    @NotBlank
++    private String code;
++}
+diff --git a/backend/src/main/java/com/financetracker/service/AuthService.java b/backend/src/main/java/com/financetracker/service/AuthService.java
+index d1d1091..60d86b2 100644
+--- a/backend/src/main/java/com/financetracker/service/AuthService.java
++++ b/backend/src/main/java/com/financetracker/service/AuthService.java
+@@ -11,6 +11,7 @@ import com.financetracker.exception.*;
+ import com.financetracker.repository.TokenRepository;
+ import com.financetracker.repository.UserRepository;
+ import com.financetracker.config.JwtUtil;
++import com.financetracker.config.OAuth2CodeStore;
+ import lombok.RequiredArgsConstructor;
+ import org.springframework.security.authentication.AuthenticationManager;
+ import org.springframework.security.authentication.BadCredentialsException;
+@@ -32,6 +33,7 @@ public class AuthService {
+     private final TokenService          tokenService;
+     private final EmailService          emailService;
+     private final TokenRepository       tokenRepository;
++    private final OAuth2CodeStore       codeStore;
+ 
+     @Transactional
+     public ApiResponse register(RegisterRequest request) {
+@@ -96,6 +98,17 @@ public class AuthService {
+         return buildAuthResponse(accessToken, refreshToken, user);
+     }
+ 
++    @Transactional
++    public AuthResponse exchangeOAuth2Code(String code) {
++        User user = codeStore.consume(code)
++                .flatMap(userRepository::findByEmail)
++                .orElseThrow(() -> new InvalidTokenException("Invalid or expired login code"));
++        String accessToken  = jwtUtil.generateAccessToken(user);
++        String refreshToken = jwtUtil.generateRefreshToken(user);
++        tokenService.createRefreshToken(user, refreshToken);
++        return buildAuthResponse(accessToken, refreshToken, user);
++    }
++
+     @Transactional
+     public AuthResponse refreshToken(RefreshTokenRequest request) {
+         Token storedToken = tokenService.findByToken(request.getRefreshToken())
+@@ -107,7 +120,8 @@ public class AuthService {
+             throw new TokenExpiredException("Refresh token expired. Please log in again.");
+         }
+         User user = storedToken.getUser();
+-        if (!jwtUtil.isTokenValid(request.getRefreshToken(), user))
++        if (!jwtUtil.isTokenValid(request.getRefreshToken(), user)
++                || !jwtUtil.isRefreshToken(request.getRefreshToken()))
+             throw new InvalidTokenException("Refresh token is no longer valid");
+ 
+         String newAccessToken  = jwtUtil.generateAccessToken(user);
+@@ -133,6 +147,7 @@ public class AuthService {
+ 
+         currentUser.setPassword(passwordEncoder.encode(request.getNewPassword()));
+         userRepository.save(currentUser);
++        tokenRepository.deleteByUserAndTokenType(currentUser, TokenType.REFRESH);
+         return ApiResponse.ok("Password changed successfully.");
+     }
+ 
+@@ -161,6 +176,7 @@ public class AuthService {
+         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+         userRepository.save(user);
+         tokenService.deleteToken(token);
++        tokenRepository.deleteByUserAndTokenType(user, TokenType.REFRESH);
+         return ApiResponse.ok("Password reset successfully. You can now log in.");
+     }
+ 
+diff --git a/backend/src/test/java/com/financetracker/config/JwtAuthFilterTest.java b/backend/src/test/java/com/financetracker/config/JwtAuthFilterTest.java
+index 9b1b788..2942f17 100644
+--- a/backend/src/test/java/com/financetracker/config/JwtAuthFilterTest.java
++++ b/backend/src/test/java/com/financetracker/config/JwtAuthFilterTest.java
+@@ -70,6 +70,7 @@ class JwtAuthFilterTest {
+         when(jwtUtil.extractUsername("valid")).thenReturn(user.getEmail());
+         when(userDetailsService.loadUserByUsername(user.getEmail())).thenReturn(user);
+         when(jwtUtil.isTokenValid("valid", user)).thenReturn(true);
++        when(jwtUtil.isAccessToken("valid")).thenReturn(true);
+ 
+         filter.doFilterInternal(request, response, filterChain);
+ 
+diff --git a/backend/src/test/java/com/financetracker/config/JwtUtilTest.java b/backend/src/test/java/com/financetracker/config/JwtUtilTest.java
+index 48fc935..e38b082 100644
+--- a/backend/src/test/java/com/financetracker/config/JwtUtilTest.java
++++ b/backend/src/test/java/com/financetracker/config/JwtUtilTest.java
+@@ -39,6 +39,10 @@ class JwtUtilTest {
+         assertEquals(user.getUsername(), jwtUtil.extractUsername(refresh));
+         assertTrue(jwtUtil.isTokenValid(access, user));
+         assertTrue(jwtUtil.isTokenValid(refresh, user));
++        assertTrue(jwtUtil.isAccessToken(access));
++        assertFalse(jwtUtil.isAccessToken(refresh));
++        assertTrue(jwtUtil.isRefreshToken(refresh));
++        assertFalse(jwtUtil.isRefreshToken(access));
+         assertEquals(60_000L, jwtUtil.getJwtExpiration());
+     }
+ 
+diff --git a/backend/src/test/java/com/financetracker/config/OAuth2LoginSuccessHandlerTest.java b/backend/src/test/java/com/financetracker/config/OAuth2LoginSuccessHandlerTest.java
+index a725eaf..b91916d 100644
+--- a/backend/src/test/java/com/financetracker/config/OAuth2LoginSuccessHandlerTest.java
++++ b/backend/src/test/java/com/financetracker/config/OAuth2LoginSuccessHandlerTest.java
+@@ -24,10 +24,10 @@ class OAuth2LoginSuccessHandlerTest {
+     @Test
+     void createsGoogleUserWithNamesFromProviderAndRedirectsWithTokens() throws Exception {
+         UserRepository repository = mock(UserRepository.class);
+-        JwtUtil jwtUtil = mock(JwtUtil.class);
++        OAuth2CodeStore codeStore = mock(OAuth2CodeStore.class);
+         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+         OAuth2LoginSuccessHandler handler =
+-                new OAuth2LoginSuccessHandler(repository, jwtUtil, passwordEncoder);
++                new OAuth2LoginSuccessHandler(repository, codeStore, passwordEncoder);
+         ReflectionTestUtils.setField(handler, "frontendUrl", "https://finance.example/");
+         OAuth2User oauthUser = mock(OAuth2User.class);
+         Authentication authentication = mock(Authentication.class);
+@@ -40,8 +40,6 @@ class OAuth2LoginSuccessHandlerTest {
+         when(repository.findByEmail("ada@example.com")).thenReturn(Optional.empty());
+         when(passwordEncoder.encode(anyString())).thenReturn("encoded-random-password");
+         when(repository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+-        when(jwtUtil.generateAccessToken(any(User.class))).thenReturn("access-value");
+-        when(jwtUtil.generateRefreshToken(any(User.class))).thenReturn("refresh-value");
+ 
+         handler.onAuthenticationSuccess(new MockHttpServletRequest(), response, authentication);
+ 
+@@ -58,19 +56,19 @@ class OAuth2LoginSuccessHandlerTest {
+ 
+         var query = UriComponentsBuilder.fromUriString(response.getRedirectedUrl())
+                 .build(true).getQueryParams();
+-        assertEquals("access-value", query.getFirst("token"));
+-        assertEquals("refresh-value", query.getFirst("refreshToken"));
+-        assertEquals("Ada%20Lovelace", query.getFirst("name"));
++        assertNull(query.getFirst("token"));
++        assertNull(query.getFirst("refreshToken"));
++        verify(codeStore).create("ada@example.com");
+         assertEquals(HttpServletResponse.SC_FOUND, response.getStatus());
+     }
+ 
+     @Test
+     void derivesNamesFromFullNameWhenDedicatedClaimsAreMissing() throws Exception {
+         UserRepository repository = mock(UserRepository.class);
+-        JwtUtil jwtUtil = mock(JwtUtil.class);
++        OAuth2CodeStore codeStore = mock(OAuth2CodeStore.class);
+         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+         OAuth2LoginSuccessHandler handler =
+-                new OAuth2LoginSuccessHandler(repository, jwtUtil, passwordEncoder);
++                new OAuth2LoginSuccessHandler(repository, codeStore, passwordEncoder);
+         OAuth2User oauthUser = mock(OAuth2User.class);
+         Authentication authentication = mock(Authentication.class);
+         MockHttpServletResponse response = new MockHttpServletResponse();
+@@ -82,8 +80,6 @@ class OAuth2LoginSuccessHandlerTest {
+         when(repository.findByEmail("ada@example.com")).thenReturn(Optional.empty());
+         when(passwordEncoder.encode(anyString())).thenReturn("encoded");
+         when(repository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+-        when(jwtUtil.generateAccessToken(any(User.class))).thenReturn("access");
+-        when(jwtUtil.generateRefreshToken(any(User.class))).thenReturn("refresh");
+ 
+         handler.onAuthenticationSuccess(new MockHttpServletRequest(), response, authentication);
+ 
+@@ -95,10 +91,10 @@ class OAuth2LoginSuccessHandlerTest {
+     @Test
+     void reusesExistingUserWithoutChangingCredentialsOrSaving() throws Exception {
+         UserRepository repository = mock(UserRepository.class);
+-        JwtUtil jwtUtil = mock(JwtUtil.class);
++        OAuth2CodeStore codeStore = mock(OAuth2CodeStore.class);
+         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+         OAuth2LoginSuccessHandler handler =
+-                new OAuth2LoginSuccessHandler(repository, jwtUtil, passwordEncoder);
++                new OAuth2LoginSuccessHandler(repository, codeStore, passwordEncoder);
+         OAuth2User oauthUser = mock(OAuth2User.class);
+         Authentication authentication = mock(Authentication.class);
+         MockHttpServletResponse response = new MockHttpServletResponse();
+@@ -110,12 +106,10 @@ class OAuth2LoginSuccessHandlerTest {
+         when(oauthUser.getAttribute("given_name")).thenReturn("Other");
+         when(oauthUser.getAttribute("family_name")).thenReturn("Name");
+         when(repository.findByEmail("ada@example.com")).thenReturn(Optional.of(existing));
+-        when(jwtUtil.generateAccessToken(existing)).thenReturn("access");
+-        when(jwtUtil.generateRefreshToken(existing)).thenReturn("refresh");
+ 
+         handler.onAuthenticationSuccess(new MockHttpServletRequest(), response, authentication);
+ 
+-        assertTrue(response.getRedirectedUrl().contains("name=Ada%20Lovelace"));
++        verify(codeStore).create("ada@example.com");
+         verify(repository, never()).save(any());
+         verifyNoInteractions(passwordEncoder);
+     }
+diff --git a/backend/src/test/java/com/financetracker/service/AuthServiceTest.java b/backend/src/test/java/com/financetracker/service/AuthServiceTest.java
+index a20c27c..e727d8c 100644
+--- a/backend/src/test/java/com/financetracker/service/AuthServiceTest.java
++++ b/backend/src/test/java/com/financetracker/service/AuthServiceTest.java
+@@ -1,6 +1,7 @@
+ package com.financetracker.service;
+ 
+ import com.financetracker.config.JwtUtil;
++import com.financetracker.config.OAuth2CodeStore;
+ import com.financetracker.dto.request.*;
+ import com.financetracker.dto.response.ApiResponse;
+ import com.financetracker.dto.response.AuthResponse;
+@@ -45,6 +46,7 @@ class AuthServiceTest {
+     @Mock private TokenService tokenService;
+     @Mock private EmailService emailService;
+     @Mock private TokenRepository tokenRepository;
++    @Mock private OAuth2CodeStore codeStore;
+ 
+     @InjectMocks private AuthService authService;
+ 
+@@ -221,6 +223,7 @@ class AuthServiceTest {
+                 .build();
+         when(tokenService.findByToken("old-refresh-token")).thenReturn(Optional.of(storedToken));
+         when(jwtUtil.isTokenValid("old-refresh-token", user)).thenReturn(true);
++        when(jwtUtil.isRefreshToken("old-refresh-token")).thenReturn(true);
+         when(jwtUtil.generateAccessToken(user)).thenReturn("new-access");
+         when(jwtUtil.generateRefreshToken(user)).thenReturn("new-refresh");
+         when(jwtUtil.getJwtExpiration()).thenReturn(60000L);
+@@ -281,6 +284,7 @@ class AuthServiceTest {
+         assertTrue(authService.changePassword(request, user).isSuccess());
+         assertEquals("encoded-new-password", user.getPassword());
+         verify(userRepository).save(user);
++        verify(tokenRepository).deleteByUserAndTokenType(user, TokenType.REFRESH);
+     }
+ 
+     @Test
+@@ -353,6 +357,21 @@ class AuthServiceTest {
+         assertEquals("encoded-reset-password", user.getPassword());
+         verify(userRepository).save(user);
+         verify(tokenService).deleteToken(valid);
++        verify(tokenRepository).deleteByUserAndTokenType(user, TokenType.REFRESH);
++    }
++
++    @Test
++    void exchangeOAuth2CodeIssuesTokensAndRejectsUnknownCode() {
++        when(codeStore.consume("bad")).thenReturn(Optional.empty());
++        assertThrows(InvalidTokenException.class, () -> authService.exchangeOAuth2Code("bad"));
++
++        when(codeStore.consume("good")).thenReturn(Optional.of(user.getEmail()));
++        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
++        when(jwtUtil.generateAccessToken(user)).thenReturn("access-token");
++        when(jwtUtil.generateRefreshToken(user)).thenReturn("refresh-token");
++
++        assertEquals("access-token", authService.exchangeOAuth2Code("good").getAccessToken());
++        verify(tokenService).createRefreshToken(user, "refresh-token");
+     }
+ 
+     @Test
+diff --git a/frontend/src/features/auth/api/authApi.ts b/frontend/src/features/auth/api/authApi.ts
+index 6aa0d9e..65a3c6e 100644
+--- a/frontend/src/features/auth/api/authApi.ts
++++ b/frontend/src/features/auth/api/authApi.ts
+@@ -16,6 +16,9 @@ export const authApi = {
+   login: (payload: LoginRequest) =>
+     apiClient.post<AuthResponse>('/auth/login', payload),
+ 
++  exchangeOAuth2Code: (code: string) =>
++    apiClient.post<AuthResponse>('/auth/oauth2/exchange', { code }),
++
+   me: () => apiClient.get<User>('/auth/me'),
+ 
+   updateProfile: (payload: UpdateProfileRequest) =>
+diff --git a/frontend/src/features/auth/pages/OAuth2RedirectPage.tsx b/frontend/src/features/auth/pages/OAuth2RedirectPage.tsx
+index 7936bdf..4901eee 100644
+--- a/frontend/src/features/auth/pages/OAuth2RedirectPage.tsx
++++ b/frontend/src/features/auth/pages/OAuth2RedirectPage.tsx
+@@ -1,30 +1,33 @@
+-import { useEffect } from 'react';
++import { useEffect, useRef } from 'react';
+ import { useNavigate, useSearchParams } from 'react-router-dom';
++import { authApi } from '../api/authApi';
+ import { useAuthStore } from '../store/authStore';
+ 
+ export default function OAuth2RedirectPage() {
+   const [searchParams] = useSearchParams();
+   const navigate = useNavigate();
+-  const setOAuthTokens = useAuthStore((state) => state.setOAuthTokens);
++  const setAuth = useAuthStore((state) => state.setAuth);
++  // The code works only once, and StrictMode runs effects twice in development.
++  const started = useRef(false);
+ 
+   useEffect(() => {
+-    const accessToken = searchParams.get('token');
+-    const refreshToken = searchParams.get('refreshToken');
+-    const firstName = searchParams.get('firstName');
+-    const lastName = searchParams.get('lastName');
+-    const greetingName = [firstName, lastName]
+-      .filter((namePart) => namePart?.trim())
+-      .join(' ')
+-      || searchParams.get('name')?.trim();
++    if (started.current) return;
++    started.current = true;
+ 
+-    if (!accessToken || !refreshToken || !greetingName) {
++    const code = searchParams.get('code');
++    if (!code) {
+       navigate('/login?error=oauth2', { replace: true });
+       return;
+     }
+ 
+-    setOAuthTokens(accessToken, refreshToken, greetingName);
+-    navigate('/dashboard', { replace: true });
+-  }, [navigate, searchParams, setOAuthTokens]);
++    authApi
++      .exchangeOAuth2Code(code)
++      .then(({ data }) => {
++        setAuth(data);
++        navigate('/dashboard', { replace: true });
++      })
++      .catch(() => navigate('/login?error=oauth2', { replace: true }));
++  }, [navigate, searchParams, setAuth]);
+ 
+   return <p role="status">Completing Google sign-in...</p>;
+ }
+diff --git a/frontend/src/features/auth/store/authStore.ts b/frontend/src/features/auth/store/authStore.ts
+index b820d1e..abcf656 100644
+--- a/frontend/src/features/auth/store/authStore.ts
++++ b/frontend/src/features/auth/store/authStore.ts
+@@ -10,7 +10,6 @@ type AuthState = {
+   isAuthenticated: boolean;
+   setAuth: (payload: AuthResponse) => void;
+   setUser: (user: User) => void;
+-  setOAuthTokens: (accessToken: string, refreshToken: string, greetingName: string) => void;
+   clearAuth: () => void;
+ };
+ 
+@@ -35,14 +34,6 @@ export const useAuthStore = create<AuthState>()(
+           user,
+           greetingName: user.firstName,
+         }),
+-      setOAuthTokens: (accessToken, refreshToken, greetingName) =>
+-        set({
+-          user: null,
+-          greetingName,
+-          accessToken,
+-          refreshToken,
+-          isAuthenticated: true,
+-        }),
+       clearAuth: () =>
+         set({
+           user: null,

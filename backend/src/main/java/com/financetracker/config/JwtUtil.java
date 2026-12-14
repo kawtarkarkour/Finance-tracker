@@ -9,8 +9,8 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 
 @Component
@@ -28,11 +28,11 @@ public class JwtUtil {
     // ── Token generation ──────────────────────────────────────────────────────
 
     public String generateAccessToken(UserDetails userDetails) {
-        return buildToken(new HashMap<>(), userDetails, jwtExpiration);
+        return buildToken(Map.of("type", "access"), userDetails, jwtExpiration);
     }
 
     public String generateRefreshToken(UserDetails userDetails) {
-        return buildToken(new HashMap<>(), userDetails, refreshExpiration);
+        return buildToken(Map.of("type", "refresh"), userDetails, refreshExpiration);
     }
 
     private String buildToken(Map<String, Object> extraClaims,
@@ -40,6 +40,7 @@ public class JwtUtil {
                                long expiration) {
         return Jwts.builder()
                 .claims(extraClaims)
+                .id(UUID.randomUUID().toString())
                 .subject(userDetails.getUsername())
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiration))
@@ -56,6 +57,14 @@ public class JwtUtil {
         } catch (ExpiredJwtException e) {
             return false;
         }
+    }
+
+    public boolean isAccessToken(String token) {
+        return "access".equals(extractClaim(token, claims -> claims.get("type", String.class)));
+    }
+
+    public boolean isRefreshToken(String token) {
+        return "refresh".equals(extractClaim(token, claims -> claims.get("type", String.class)));
     }
 
     public boolean isTokenExpired(String token) {

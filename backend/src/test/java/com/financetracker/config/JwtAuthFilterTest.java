@@ -70,6 +70,7 @@ class JwtAuthFilterTest {
         when(jwtUtil.extractUsername("valid")).thenReturn(user.getEmail());
         when(userDetailsService.loadUserByUsername(user.getEmail())).thenReturn(user);
         when(jwtUtil.isTokenValid("valid", user)).thenReturn(true);
+        when(jwtUtil.isAccessToken("valid")).thenReturn(true);
 
         filter.doFilterInternal(request, response, filterChain);
 

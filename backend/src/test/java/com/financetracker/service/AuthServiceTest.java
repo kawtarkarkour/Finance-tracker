@@ -1,6 +1,7 @@
 package com.financetracker.service;
 
 import com.financetracker.config.JwtUtil;
+import com.financetracker.config.OAuth2CodeStore;
 import com.financetracker.dto.request.*;
 import com.financetracker.dto.response.ApiResponse;
 import com.financetracker.dto.response.AuthResponse;
@@ -45,6 +46,7 @@ class AuthServiceTest {
     @Mock private TokenService tokenService;
     @Mock private EmailService emailService;
     @Mock private TokenRepository tokenRepository;
+    @Mock private OAuth2CodeStore codeStore;
 
     @InjectMocks private AuthService authService;
 
@@ -221,6 +223,7 @@ class AuthServiceTest {
                 .build();
         when(tokenService.findByToken("old-refresh-token")).thenReturn(Optional.of(storedToken));
         when(jwtUtil.isTokenValid("old-refresh-token", user)).thenReturn(true);
+        when(jwtUtil.isRefreshToken("old-refresh-token")).thenReturn(true);
         when(jwtUtil.generateAccessToken(user)).thenReturn("new-access");
         when(jwtUtil.generateRefreshToken(user)).thenReturn("new-refresh");
         when(jwtUtil.getJwtExpiration()).thenReturn(60000L);
@@ -281,6 +284,7 @@ class AuthServiceTest {
         assertTrue(authService.changePassword(request, user).isSuccess());
         assertEquals("encoded-new-password", user.getPassword());
         verify(userRepository).save(user);
+        verify(tokenRepository).deleteByUserAndTokenType(user, TokenType.REFRESH);
     }
 
     @Test
@@ -353,6 +357,21 @@ class AuthServiceTest {
         assertEquals("encoded-reset-password", user.getPassword());
         verify(userRepository).save(user);
         verify(tokenService).deleteToken(valid);
+        verify(tokenRepository).deleteByUserAndTokenType(user, TokenType.REFRESH);
+    }
+
+    @Test
+    void exchangeOAuth2CodeIssuesTokensAndRejectsUnknownCode() {
+        when(codeStore.consume("bad")).thenReturn(Optional.empty());
+        assertThrows(InvalidTokenException.class, () -> authService.exchangeOAuth2Code("bad"));
+
+        when(codeStore.consume("good")).thenReturn(Optional.of(user.getEmail()));
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(jwtUtil.generateAccessToken(user)).thenReturn("access-token");
+        when(jwtUtil.generateRefreshToken(user)).thenReturn("refresh-token");
+
+        assertEquals("access-token", authService.exchangeOAuth2Code("good").getAccessToken());
+        verify(tokenService).createRefreshToken(user, "refresh-token");
     }
 
     @Test

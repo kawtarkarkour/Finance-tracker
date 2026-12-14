@@ -1,30 +1,33 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { authApi } from '../api/authApi';
 import { useAuthStore } from '../store/authStore';
 
 export default function OAuth2RedirectPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const setOAuthTokens = useAuthStore((state) => state.setOAuthTokens);
+  const setAuth = useAuthStore((state) => state.setAuth);
+  // The code works only once, and StrictMode runs effects twice in development.
+  const started = useRef(false);
 
   useEffect(() => {
-    const accessToken = searchParams.get('token');
-    const refreshToken = searchParams.get('refreshToken');
-    const firstName = searchParams.get('firstName');
-    const lastName = searchParams.get('lastName');
-    const greetingName = [firstName, lastName]
-      .filter((namePart) => namePart?.trim())
-      .join(' ')
-      || searchParams.get('name')?.trim();
+    if (started.current) return;
+    started.current = true;
 
-    if (!accessToken || !refreshToken || !greetingName) {
+    const code = searchParams.get('code');
+    if (!code) {
       navigate('/login?error=oauth2', { replace: true });
       return;
     }
 
-    setOAuthTokens(accessToken, refreshToken, greetingName);
-    navigate('/dashboard', { replace: true });
-  }, [navigate, searchParams, setOAuthTokens]);
+    authApi
+      .exchangeOAuth2Code(code)
+      .then(({ data }) => {
+        setAuth(data);
+        navigate('/dashboard', { replace: true });
+      })
+      .catch(() => navigate('/login?error=oauth2', { replace: true }));
+  }, [navigate, searchParams, setAuth]);
 
   return <p role="status">Completing Google sign-in...</p>;
 }

@@ -39,6 +39,10 @@ class JwtUtilTest {
         assertEquals(user.getUsername(), jwtUtil.extractUsername(refresh));
         assertTrue(jwtUtil.isTokenValid(access, user));
         assertTrue(jwtUtil.isTokenValid(refresh, user));
+        assertTrue(jwtUtil.isAccessToken(access));
+        assertFalse(jwtUtil.isAccessToken(refresh));
+        assertTrue(jwtUtil.isRefreshToken(refresh));
+        assertFalse(jwtUtil.isRefreshToken(access));
         assertEquals(60_000L, jwtUtil.getJwtExpiration());
     }
 

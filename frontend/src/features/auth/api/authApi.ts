@@ -16,6 +16,9 @@ export const authApi = {
   login: (payload: LoginRequest) =>
     apiClient.post<AuthResponse>('/auth/login', payload),
 
+  exchangeOAuth2Code: (code: string) =>
+    apiClient.post<AuthResponse>('/auth/oauth2/exchange', { code }),
+
   me: () => apiClient.get<User>('/auth/me'),
 
   updateProfile: (payload: UpdateProfileRequest) =>

@@ -11,6 +11,7 @@ import com.financetracker.exception.*;
 import com.financetracker.repository.TokenRepository;
 import com.financetracker.repository.UserRepository;
 import com.financetracker.config.JwtUtil;
+import com.financetracker.config.OAuth2CodeStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -32,6 +33,7 @@ public class AuthService {
     private final TokenService          tokenService;
     private final EmailService          emailService;
     private final TokenRepository       tokenRepository;
+    private final OAuth2CodeStore       codeStore;
 
     @Transactional
     public ApiResponse register(RegisterRequest request) {
@@ -97,6 +99,17 @@ public class AuthService {
     }
 
     @Transactional
+    public AuthResponse exchangeOAuth2Code(String code) {
+        User user = codeStore.consume(code)
+                .flatMap(userRepository::findByEmail)
+                .orElseThrow(() -> new InvalidTokenException("Invalid or expired login code"));
+        String accessToken  = jwtUtil.generateAccessToken(user);
+        String refreshToken = jwtUtil.generateRefreshToken(user);
+        tokenService.createRefreshToken(user, refreshToken);
+        return buildAuthResponse(accessToken, refreshToken, user);
+    }
+
+    @Transactional
     public AuthResponse refreshToken(RefreshTokenRequest request) {
         Token storedToken = tokenService.findByToken(request.getRefreshToken())
                 .orElseThrow(() -> new InvalidTokenException("Invalid refresh token"));
@@ -107,7 +120,8 @@ public class AuthService {
             throw new TokenExpiredException("Refresh token expired. Please log in again.");
         }
         User user = storedToken.getUser();
-        if (!jwtUtil.isTokenValid(request.getRefreshToken(), user))
+        if (!jwtUtil.isTokenValid(request.getRefreshToken(), user)
+                || !jwtUtil.isRefreshToken(request.getRefreshToken()))
             throw new InvalidTokenException("Refresh token is no longer valid");
 
         String newAccessToken  = jwtUtil.generateAccessToken(user);
@@ -133,6 +147,7 @@ public class AuthService {
 
         currentUser.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(currentUser);
+        tokenRepository.deleteByUserAndTokenType(currentUser, TokenType.REFRESH);
         return ApiResponse.ok("Password changed successfully.");
     }
 
@@ -161,6 +176,7 @@ public class AuthService {
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
         tokenService.deleteToken(token);
+        tokenRepository.deleteByUserAndTokenType(user, TokenType.REFRESH);
         return ApiResponse.ok("Password reset successfully. You can now log in.");
     }
 

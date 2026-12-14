@@ -24,10 +24,10 @@ class OAuth2LoginSuccessHandlerTest {
     @Test
     void createsGoogleUserWithNamesFromProviderAndRedirectsWithTokens() throws Exception {
         UserRepository repository = mock(UserRepository.class);
-        JwtUtil jwtUtil = mock(JwtUtil.class);
+        OAuth2CodeStore codeStore = mock(OAuth2CodeStore.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
         OAuth2LoginSuccessHandler handler =
-                new OAuth2LoginSuccessHandler(repository, jwtUtil, passwordEncoder);
+                new OAuth2LoginSuccessHandler(repository, codeStore, passwordEncoder);
         ReflectionTestUtils.setField(handler, "frontendUrl", "https://finance.example/");
         OAuth2User oauthUser = mock(OAuth2User.class);
         Authentication authentication = mock(Authentication.class);
@@ -40,8 +40,6 @@ class OAuth2LoginSuccessHandlerTest {
         when(repository.findByEmail("ada@example.com")).thenReturn(Optional.empty());
         when(passwordEncoder.encode(anyString())).thenReturn("encoded-random-password");
         when(repository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(jwtUtil.generateAccessToken(any(User.class))).thenReturn("access-value");
-        when(jwtUtil.generateRefreshToken(any(User.class))).thenReturn("refresh-value");
 
         handler.onAuthenticationSuccess(new MockHttpServletRequest(), response, authentication);
 
@@ -58,19 +56,19 @@ class OAuth2LoginSuccessHandlerTest {
 
         var query = UriComponentsBuilder.fromUriString(response.getRedirectedUrl())
                 .build(true).getQueryParams();
-        assertEquals("access-value", query.getFirst("token"));
-        assertEquals("refresh-value", query.getFirst("refreshToken"));
-        assertEquals("Ada%20Lovelace", query.getFirst("name"));
+        assertNull(query.getFirst("token"));
+        assertNull(query.getFirst("refreshToken"));
+        verify(codeStore).create("ada@example.com");
         assertEquals(HttpServletResponse.SC_FOUND, response.getStatus());
     }
 
     @Test
     void derivesNamesFromFullNameWhenDedicatedClaimsAreMissing() throws Exception {
         UserRepository repository = mock(UserRepository.class);
-        JwtUtil jwtUtil = mock(JwtUtil.class);
+        OAuth2CodeStore codeStore = mock(OAuth2CodeStore.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
         OAuth2LoginSuccessHandler handler =
-                new OAuth2LoginSuccessHandler(repository, jwtUtil, passwordEncoder);
+                new OAuth2LoginSuccessHandler(repository, codeStore, passwordEncoder);
         OAuth2User oauthUser = mock(OAuth2User.class);
         Authentication authentication = mock(Authentication.class);
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -82,8 +80,6 @@ class OAuth2LoginSuccessHandlerTest {
         when(repository.findByEmail("ada@example.com")).thenReturn(Optional.empty());
         when(passwordEncoder.encode(anyString())).thenReturn("encoded");
         when(repository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(jwtUtil.generateAccessToken(any(User.class))).thenReturn("access");
-        when(jwtUtil.generateRefreshToken(any(User.class))).thenReturn("refresh");
 
         handler.onAuthenticationSuccess(new MockHttpServletRequest(), response, authentication);
 
@@ -95,10 +91,10 @@ class OAuth2LoginSuccessHandlerTest {
     @Test
     void reusesExistingUserWithoutChangingCredentialsOrSaving() throws Exception {
         UserRepository repository = mock(UserRepository.class);
-        JwtUtil jwtUtil = mock(JwtUtil.class);
+        OAuth2CodeStore codeStore = mock(OAuth2CodeStore.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
         OAuth2LoginSuccessHandler handler =
-                new OAuth2LoginSuccessHandler(repository, jwtUtil, passwordEncoder);
+                new OAuth2LoginSuccessHandler(repository, codeStore, passwordEncoder);
         OAuth2User oauthUser = mock(OAuth2User.class);
         Authentication authentication = mock(Authentication.class);
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -110,12 +106,10 @@ class OAuth2LoginSuccessHandlerTest {
         when(oauthUser.getAttribute("given_name")).thenReturn("Other");
         when(oauthUser.getAttribute("family_name")).thenReturn("Name");
         when(repository.findByEmail("ada@example.com")).thenReturn(Optional.of(existing));
-        when(jwtUtil.generateAccessToken(existing)).thenReturn("access");
-        when(jwtUtil.generateRefreshToken(existing)).thenReturn("refresh");
 
         handler.onAuthenticationSuccess(new MockHttpServletRequest(), response, authentication);
 
-        assertTrue(response.getRedirectedUrl().contains("name=Ada%20Lovelace"));
+        verify(codeStore).create("ada@example.com");
         verify(repository, never()).save(any());
         verifyNoInteractions(passwordEncoder);
     }

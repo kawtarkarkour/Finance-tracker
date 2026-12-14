@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.web.cors.CorsConfiguration;
@@ -43,12 +45,18 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .authorizeHttpRequests(auth -> auth
             .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+            // These need a user, so they must come before the public /auth/** rule
+            .requestMatchers("/api/v1/auth/me", "/api/v1/auth/profile",
+                    "/api/v1/auth/change-password", "/api/v1/auth/logout").authenticated()
             .requestMatchers("/api/v1/auth/**").permitAll()
             .anyRequest().authenticated()
 )
             
             .sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+            // Answer 401 instead of redirecting API calls to Google
+            .exceptionHandling(exceptions -> exceptions
+                    .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authenticationProvider(authenticationProvider)
             .oauth2Login(oauth2 -> oauth2
             .successHandler(oAuth2LoginSuccessHandler)
